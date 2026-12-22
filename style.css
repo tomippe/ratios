@@ -592,6 +592,7 @@ body[data-terms="10"] { --num-size: clamp(1.15rem, 2.9vw, 2.2rem); --num-width: 
     font-size: 1.45rem;
     font-weight: 700;
     letter-spacing: 0.04em;
+    -webkit-touch-callout: none;
 }
 
 .num-pad button:active {

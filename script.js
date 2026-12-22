@@ -20,6 +20,14 @@ const numPad = typeof document !== 'undefined' ? document.getElementById('numPad
 let numPadInput = null;
 let pendingSelectAllInput = null;
 let restoringFieldFocus = false;
+const NUM_PAD_HOLD_MS = 300;
+const NUM_PAD_REPEAT_MS = 160;
+const NUM_PAD_HOLD_DRAG_PX = 5;
+let numPadHoldTimer = 0;
+let numPadRepeatTimer = 0;
+let numPadHoldKey = null;
+let numPadHoldStart = null;
+let numPadSkipClick = false;
 
 function defaultState() {
     return {
@@ -490,7 +498,21 @@ function scrollPageBy(delta) {
     document.body.scrollTop += delta;
 }
 
+function clearNumPadHold() {
+    if (numPadHoldTimer) {
+        clearTimeout(numPadHoldTimer);
+        numPadHoldTimer = 0;
+    }
+    if (numPadRepeatTimer) {
+        clearTimeout(numPadRepeatTimer);
+        numPadRepeatTimer = 0;
+    }
+    numPadHoldKey = null;
+    numPadHoldStart = null;
+}
+
 function hideNumPad() {
+    clearNumPadHold();
     numPadInput = null;
     if (!numPad) return;
     numPad.hidden = true;
@@ -599,15 +621,65 @@ function handleNumPadKey(key) {
     replaceFieldSelection(input, key);
 }
 
+function startNumPadHold(key, event) {
+    clearNumPadHold();
+    numPadHoldKey = key;
+    numPadHoldStart = { x: event.clientX, y: event.clientY };
+    numPadSkipClick = true;
+    handleNumPadKey(key);
+    numPadHoldTimer = window.setTimeout(() => {
+        numPadHoldTimer = 0;
+        const tick = () => {
+            if (numPadHoldKey !== key || !numPadInput) {
+                clearNumPadHold();
+                return;
+            }
+            const before = numPadInput.value;
+            handleNumPadKey(key);
+            if (!numPadInput || numPadInput.value === before) {
+                clearNumPadHold();
+                return;
+            }
+            numPadRepeatTimer = window.setTimeout(tick, NUM_PAD_REPEAT_MS);
+        };
+        tick();
+    }, NUM_PAD_HOLD_MS);
+}
+
 function bindNumPad() {
     if (!numPad) return;
     numPad.addEventListener('pointerdown', (event) => {
         event.preventDefault();
+        const button = event.target.closest('button[data-key]');
+        if (!button) return;
+        const key = button.dataset.key;
+        if (key !== 'up' && key !== 'down') return;
+        try {
+            button.setPointerCapture?.(event.pointerId);
+        } catch {
+        }
+        startNumPadHold(key, event);
+    });
+    numPad.addEventListener('pointermove', (event) => {
+        if (!numPadHoldStart) return;
+        const dx = event.clientX - numPadHoldStart.x;
+        const dy = event.clientY - numPadHoldStart.y;
+        if (Math.hypot(dx, dy) > NUM_PAD_HOLD_DRAG_PX) clearNumPadHold();
+    });
+    numPad.addEventListener('pointerup', clearNumPadHold);
+    numPad.addEventListener('pointercancel', () => {
+        clearNumPadHold();
+        numPadSkipClick = false;
     });
     numPad.addEventListener('click', (event) => {
         const button = event.target.closest('button[data-key]');
         if (!button) return;
-        handleNumPadKey(button.dataset.key);
+        const key = button.dataset.key;
+        if ((key === 'up' || key === 'down') && numPadSkipClick) {
+            numPadSkipClick = false;
+            return;
+        }
+        handleNumPadKey(key);
     });
 }
 
