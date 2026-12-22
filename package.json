@@ -1,0 +1,17 @@
+{
+  "name": "ratios",
+  "version": "1.0.0",
+  "description": "Ratio calculator with totals and scale",
+  "main": "index.html",
+  "scripts": {
+    "build": "./build.sh"
+  },
+  "keywords": [
+    "ratio",
+    "proportion",
+    "scale",
+    "calculator"
+  ],
+  "author": "tomippe",
+  "license": "MIT"
+}

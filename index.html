@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="ja">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
+    <title>ratios</title>
+    <link rel="manifest" href="manifest.json">
+    <link rel="icon" type="image/png" href="favicon.png">
+    <link rel="apple-touch-icon" href="apple-touch-icon.png">
+    <link rel="stylesheet" href="style.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@400;800&display=swap" rel="stylesheet">
+</head>
+
+<body>
+    <main class="app" id="app">
+        <section class="ratio-block" aria-label="base ratio">
+            <div class="ratio-row-line">
+                <div class="ratio-row" id="topRow"></div>
+                <div class="term-controls">
+                    <button type="button" id="removeTerm" aria-label="項を減らす">−</button>
+                    <button type="button" id="addTerm" aria-label="項を足す">＋</button>
+                </div>
+            </div>
+        </section>
+
+        <section class="scale-block" aria-label="scale">
+            <input type="text" id="scaleInput" class="num scale-num" inputmode="text" autocomplete="off"
+                spellcheck="false" placeholder="·" aria-label="スケール">
+            <input type="range" id="scaleSlider" min="0" max="1000" step="1" value="500" aria-label="スケールつまみ">
+        </section>
+
+        <section class="ratio-block" aria-label="scaled ratio">
+            <div class="ratio-row" id="bottomRow"></div>
+        </section>
+    </main>
+    <script src="script.js"></script>
+    <script>
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('./sw.js').catch(() => {});
+            });
+        }
+    </script>
+</body>
+
+</html>
