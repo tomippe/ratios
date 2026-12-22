@@ -16,6 +16,7 @@ alwaysApply: true
 
 ## 固有設定
 
-- 対象ファイル: `index.html`, `style.css`, `script.js`, `sw.js`, `manifest.json`
+- 対象ファイル: `index.html`, `style.css`, `script.js`, `sw.js`, `manifest.json`, `apps-logo.svg`, `.htaccess`
+- 本体 URL: `https://apps.tomippe.jp/ratios/run/`（`run/index.html` をルートの `index.html` と同一内容で配置）
 - PWA対応: Service Worker (`sw.js`) + `manifest.json`
 - `-app` オプション: なし

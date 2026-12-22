@@ -1,0 +1,8 @@
+# ratios 静的配信
+DirectoryIndex index.html
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  # /ratios/run（末尾スラッシュなし）→ run/ へ
+  RewriteRule ^run$ run/ [R=301,L]
+</IfModule>

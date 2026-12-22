@@ -2,7 +2,9 @@
   "name": "ratios",
   "short_name": "ratios",
   "description": "Scale a ratio from any term, the total, or a scale factor.",
-  "start_url": "./index.html",
+  "id": "/ratios/run/",
+  "start_url": "/ratios/run/",
+  "scope": "/ratios/run/",
   "display": "standalone",
   "background_color": "#0e2715",
   "theme_color": "#0e2715",
@@ -19,5 +21,5 @@
       "type": "image/png"
     }
   ],
-  "version": "1.0.0"
+  "version": "1.0.1"
 }

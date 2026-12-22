@@ -61,7 +61,7 @@ cp manifest.json "$DEPLOY_DIR/"
 echo "  ✓ 主要ファイルをコピーしました"
 
 # アイコンファイルをコピー
-for icon in favicon.png apple-touch-icon.png; do
+for icon in favicon.png apple-touch-icon.png apps-logo.svg; do
     if [ -f "$icon" ]; then
         cp "$icon" "$DEPLOY_DIR/"
         echo "  ✓ ${icon}をコピーしました"
@@ -75,6 +75,15 @@ if [ -f ".htaccess" ]; then
     cp .htaccess "$DEPLOY_DIR/"
     echo "  ✓ .htaccessをコピーしました"
 fi
+
+# 紹介ページ配下の本体 URL /ratios/run/ 用。相対パスの CSS/JS が届くよう同じファイルを置く
+mkdir -p "$DEPLOY_DIR/run"
+for file in index.html style.css script.js sw.js manifest.json favicon.png apple-touch-icon.png apps-logo.svg; do
+    if [ -f "$file" ]; then
+        cp "$file" "$DEPLOY_DIR/run/"
+    fi
+done
+echo "  ✓ run/ にアプリ本体を配置しました"
 
 echo "✅ ビルドが完了しました！"
 
