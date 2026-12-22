@@ -6,8 +6,8 @@
   "start_url": "/ratios/run/",
   "scope": "/ratios/run/",
   "display": "standalone",
-  "background_color": "#0e2715",
-  "theme_color": "#0e2715",
+  "background_color": "#252010",
+  "theme_color": "#252010",
   "orientation": "any",
   "icons": [
     {
@@ -21,5 +21,5 @@
       "type": "image/png"
     }
   ],
-  "version": "1.0.1"
+  "version": "1.0.2"
 }

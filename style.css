@@ -1,5 +1,6 @@
 :root {
-    --bg-color: #0e2715;
+    --bg-color: #252010;
+    --bg-deep: #100e08;
     --text-primary: #f8fafc;
     --text-muted: #94a3b8;
     --line: #334155;
@@ -28,13 +29,14 @@
 html,
 body {
     min-height: 100%;
+    background: var(--bg-color);
 }
 
 body {
     font-family: 'Play', sans-serif;
     background: var(--bg-color);
     color: var(--text-primary);
-    min-height: 100dvh;
+    min-height: var(--app-height, 100dvh);
     display: flex;
     flex-direction: column;
     padding:
@@ -243,13 +245,13 @@ body.terms-changing .mark {
 
 .num::selection {
     color: currentColor;
-    background-color: color-mix(in srgb, currentColor 42%, #04140a);
+    background-color: color-mix(in srgb, currentColor 42%, var(--bg-deep));
     -webkit-text-fill-color: currentColor;
 }
 
 .num::-moz-selection {
     color: currentColor;
-    background-color: color-mix(in srgb, currentColor 42%, #04140a);
+    background-color: color-mix(in srgb, currentColor 42%, var(--bg-deep));
 }
 
 .num::placeholder {
@@ -464,8 +466,145 @@ body[data-terms="10"] { --num-size: clamp(1.15rem, 2.9vw, 2.2rem); --num-width: 
     }
 }
 
-@media (max-height: 520px) {
+@media (max-width: 720px) and (min-height: 521px) {
+    html,
     body {
+        height: var(--app-height, 100svh);
+    }
+
+    body {
+        height: var(--app-height, 100svh);
+        min-height: var(--app-height, 100svh);
+        overflow: hidden;
+        padding:
+            max(8px, env(safe-area-inset-top))
+            max(12px, env(safe-area-inset-right))
+            max(10px, env(safe-area-inset-bottom))
+            max(12px, env(safe-area-inset-left));
+    }
+
+    .app {
+        flex: 1 1 auto;
+        min-height: 0;
+        justify-content: center;
+        gap: clamp(8px, 1.8dvh, 16px);
+    }
+
+    header h1 {
+        font-size: clamp(1.6rem, 6.4dvh, 2.2rem);
+    }
+
+    header p {
+        margin-top: 2px;
+    }
+
+    .ratio-stack {
+        gap: clamp(8px, 1.6dvh, 14px);
+    }
+
+    .ratio-block,
+    .scale-block {
+        gap: clamp(4px, 1dvh, 8px);
+    }
+
+    .scale-block {
+        gap: 4px;
+    }
+
+    .scale-main {
+        gap: 4px;
+    }
+
+    .total-wrap {
+        margin-top: 0.15em;
+        padding-top: 0.15em;
+    }
+
+    .term-btn {
+        width: clamp(44px, 11vw, 56px);
+        height: clamp(44px, 11vw, 56px);
+        font-size: clamp(1.5rem, 4.4vw, 2rem);
+    }
+
+    .clear-btn {
+        margin-top: 0;
+    }
+
+    .apps-logo {
+        margin-top: 0;
+        padding: 6px 0 8px;
+    }
+
+    body[data-terms="2"] { --num-size: clamp(1.7rem, 5.6dvh, 2.6rem); }
+    body[data-terms="3"] { --num-size: clamp(1.55rem, 5.2dvh, 2.3rem); }
+    body[data-terms="4"] { --num-size: clamp(1.4rem, 4.8dvh, 2.1rem); }
+    body[data-terms="5"] { --num-size: clamp(1.3rem, 4.4dvh, 1.95rem); }
+    body[data-terms="6"] { --num-size: clamp(1.2rem, 4.1dvh, 1.8rem); }
+    body[data-terms="7"] { --num-size: clamp(1.15rem, 3.8dvh, 1.7rem); }
+    body[data-terms="8"] { --num-size: clamp(1.1rem, 3.6dvh, 1.6rem); }
+    body[data-terms="9"] { --num-size: clamp(1.05rem, 3.4dvh, 1.5rem); }
+    body[data-terms="10"] { --num-size: clamp(1rem, 3.2dvh, 1.45rem); }
+}
+
+.num-pad {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 20;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    padding:
+        10px
+        max(12px, env(safe-area-inset-right))
+        max(10px, env(safe-area-inset-bottom))
+        max(12px, env(safe-area-inset-left));
+    background: color-mix(in srgb, var(--bg-color) 82%, #000);
+    border-top: 1px solid color-mix(in srgb, var(--text-muted) 28%, transparent);
+}
+
+.num-pad[hidden] {
+    display: none;
+}
+
+.num-pad button {
+    appearance: none;
+    min-height: 48px;
+    border: 0;
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--text-primary) 8%, transparent);
+    color: var(--text-primary);
+    font-family: inherit;
+    font-size: 1.45rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+}
+
+.num-pad button:active {
+    background: color-mix(in srgb, var(--text-primary) 16%, transparent);
+}
+
+.num-pad-done {
+    grid-column: span 2;
+    color: var(--bg-color);
+    background: var(--text-primary);
+}
+
+.num-pad-done:active {
+    background: color-mix(in srgb, var(--text-primary) 86%, var(--bg-color));
+}
+
+@media (max-height: 520px) {
+    html,
+    body {
+        height: var(--app-height, 100svh);
+    }
+
+    body {
+        height: var(--app-height, 100svh);
+        min-height: var(--app-height, 100svh);
+        overflow: hidden;
         padding:
             max(6px, env(safe-area-inset-top))
             max(10px, env(safe-area-inset-right))

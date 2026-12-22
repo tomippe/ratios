@@ -16,6 +16,8 @@ const addTermBtn = typeof document !== 'undefined' ? document.getElementById('ad
 const removeTermBtn = typeof document !== 'undefined' ? document.getElementById('removeTerm') : null;
 const clearBtn = typeof document !== 'undefined' ? document.getElementById('clearBtn') : null;
 const STORAGE_KEY = 'ratios-state';
+const numPad = typeof document !== 'undefined' ? document.getElementById('numPad') : null;
+let numPadInput = null;
 
 function defaultState() {
     return {
@@ -452,16 +454,97 @@ function syncTotalWrap() {
     });
 }
 
+function usesTouchPad() {
+    return window.matchMedia('(hover: none) and (pointer: coarse)').matches;
+}
+
+function applyInputMode(input) {
+    if (!input || input.readOnly) return;
+    input.inputMode = usesTouchPad() ? 'none' : 'text';
+    input.enterKeyHint = 'done';
+}
+
 function makeInput(options) {
     const input = document.createElement('input');
     input.type = 'text';
     input.className = `num ${options.className || ''}`.trim();
-    input.inputMode = 'text';
     input.autocomplete = 'off';
     input.spellcheck = false;
     input.setAttribute('aria-label', options.label);
     if (options.readOnly) input.readOnly = true;
+    else applyInputMode(input);
     return input;
+}
+
+function syncViewportHeight() {
+    const height = window.visualViewport?.height || window.innerHeight;
+    document.documentElement.style.setProperty('--app-height', `${Math.round(height)}px`);
+}
+
+function hideNumPad() {
+    numPadInput = null;
+    if (!numPad) return;
+    numPad.hidden = true;
+    document.body.classList.remove('num-pad-open');
+}
+
+function showNumPad(input) {
+    if (!numPad || !usesTouchPad() || !input || input.readOnly) {
+        hideNumPad();
+        return;
+    }
+    numPadInput = input;
+    numPad.hidden = false;
+    document.body.classList.add('num-pad-open');
+}
+
+function replaceFieldSelection(input, text) {
+    const start = input.selectionStart ?? input.value.length;
+    const end = input.selectionEnd ?? input.value.length;
+    input.value = `${input.value.slice(0, start)}${text}${input.value.slice(end)}`;
+    const caret = start + text.length;
+    input.setSelectionRange(caret, caret);
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
+function backspaceField(input) {
+    const start = input.selectionStart ?? input.value.length;
+    const end = input.selectionEnd ?? input.value.length;
+    if (start !== end) {
+        replaceFieldSelection(input, '');
+        return;
+    }
+    if (start <= 0) return;
+    input.value = `${input.value.slice(0, start - 1)}${input.value.slice(start)}`;
+    input.setSelectionRange(start - 1, start - 1);
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
+function handleNumPadKey(key) {
+    const input = numPadInput;
+    if (!input || input.readOnly) return;
+    if (key === 'done') {
+        confirmFieldEdit(input);
+        hideNumPad();
+        return;
+    }
+    if (key === 'backspace') {
+        backspaceField(input);
+        return;
+    }
+    replaceFieldSelection(input, key);
+}
+
+function bindNumPad() {
+    if (!numPad) return;
+    numPad.addEventListener('pointerdown', (event) => {
+        event.preventDefault();
+    });
+    numPad.addEventListener('click', (event) => {
+        const button = event.target.closest('button[data-key]');
+        if (!button) return;
+        handleNumPadKey(button.dataset.key);
+    });
 }
 
 function wrapNumField(input, color) {
@@ -578,15 +661,18 @@ function confirmFieldEdit(input) {
     fieldDraft.input = null;
     if (liveInput?.isConnected) liveInput.blur();
     else if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    hideNumPad();
 }
 
 function bindFieldChrome(field, input) {
     input.addEventListener('focus', () => {
         if (input.readOnly) return;
+        applyInputMode(input);
         beginFieldEdit(input);
         field.classList.add('is-editing');
         input.select();
         syncColumnWidths();
+        showNumPad(input);
     });
     input.addEventListener('blur', () => {
         const changed = commitFieldEdit(input);
@@ -595,6 +681,7 @@ function bindFieldChrome(field, input) {
             paintIdleField(field, input);
             syncColumnWidths();
         }
+        if (numPadInput === input) hideNumPad();
     });
     input.addEventListener('keydown', (event) => {
         if (input.readOnly) return;
@@ -1245,6 +1332,7 @@ function resetToDefaults() {
     fieldDraft.active = false;
     fieldDraft.input = null;
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    hideNumPad();
     Object.assign(shownNumbers, previous);
     if (prevCount !== state.termCount) reconcileTermCount(prevCount);
     else renderRows();
@@ -1292,6 +1380,9 @@ function setTermCount(nextCount) {
 
 if (typeof document !== 'undefined') {
 ensureScaleField();
+applyInputMode(scaleInput);
+bindNumPad();
+syncViewportHeight();
 scaleSlider.min = '0';
 scaleSlider.max = String(SLIDER_MAX);
 scaleSlider.step = '1';
@@ -1348,8 +1439,14 @@ addTermBtn.addEventListener('click', () => setTermCount(state.termCount + 1));
 removeTermBtn.addEventListener('click', () => setTermCount(state.termCount - 1));
 clearBtn.addEventListener('click', resetToDefaults);
 window.addEventListener('resize', () => {
+    syncViewportHeight();
     syncColumnWidths();
 });
+window.visualViewport?.addEventListener('resize', () => {
+    syncViewportHeight();
+    syncColumnWidths();
+});
+window.visualViewport?.addEventListener('scroll', syncViewportHeight);
 if (document.fonts?.ready) {
     document.fonts.ready.then(() => syncColumnWidths());
 }

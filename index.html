@@ -4,6 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#252010">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -38,7 +39,7 @@
                     <button type="button" id="removeTerm" class="term-btn" aria-label="項を減らす">-</button>
                     <div class="scale-main">
                         <input type="text" id="scaleInput" class="num scale-num" inputmode="text" autocomplete="off"
-                            spellcheck="false" placeholder="·" aria-label="スケール">
+                            spellcheck="false" enterkeyhint="done" placeholder="·" aria-label="スケール">
                         <input type="range" id="scaleSlider" min="0" max="1017" step="1" value="21" aria-label="スケールつまみ">
                     </div>
                     <button type="button" id="addTerm" class="term-btn" aria-label="項を足す">+</button>
@@ -56,6 +57,22 @@
     <a class="apps-logo" href="https://apps.tomippe.jp/ratios/" aria-label="RATIOS の紹介ページ">
         <img src="apps-logo.svg" alt="APPS">
     </a>
+    <div class="num-pad" id="numPad" hidden>
+        <button type="button" data-key="1">1</button>
+        <button type="button" data-key="2">2</button>
+        <button type="button" data-key="3">3</button>
+        <button type="button" data-key="4">4</button>
+        <button type="button" data-key="5">5</button>
+        <button type="button" data-key="6">6</button>
+        <button type="button" data-key="7">7</button>
+        <button type="button" data-key="8">8</button>
+        <button type="button" data-key="9">9</button>
+        <button type="button" data-key=".">.</button>
+        <button type="button" data-key="0">0</button>
+        <button type="button" data-key="/">/</button>
+        <button type="button" data-key="backspace" aria-label="1文字削除">⌫</button>
+        <button type="button" data-key="done" class="num-pad-done">OK</button>
+    </div>
     <script src="script.js"></script>
     <script>
         if ('serviceWorker' in navigator) {

@@ -20,6 +20,7 @@
 | app-icon | `docs/icon.png` |
 | app-ss01 | `docs/screenshot.png`（スマホ幅 390px で撮影） |
 | app-ss01width | **500** |
+| app-ss01radius | **ON**（角丸） |
 | app-kvbgaddcss | no-repeat / center / cover / `background-color: rgba(106, 93, 47, 0.3) !important` / multiply（キーブラウン #6A5D2F を乗算30%） |
 
 ## 本文
