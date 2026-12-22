@@ -18,6 +18,7 @@ const clearBtn = typeof document !== 'undefined' ? document.getElementById('clea
 const STORAGE_KEY = 'ratios-state';
 const numPad = typeof document !== 'undefined' ? document.getElementById('numPad') : null;
 let numPadInput = null;
+let pendingSelectAllInput = null;
 
 function defaultState() {
     return {
@@ -505,6 +506,26 @@ function syncNumPadSpace() {
     document.documentElement.style.setProperty('--num-pad-height', `${height}px`);
 }
 
+function selectAllField(input) {
+    if (!input || input.readOnly) return;
+    const length = input.value.length;
+    try {
+        input.setSelectionRange(0, length);
+    } catch {
+        input.select();
+    }
+}
+
+function keepSelectAll(input) {
+    if (pendingSelectAllInput !== input) return;
+    if (document.activeElement !== input) return;
+    selectAllField(input);
+}
+
+function releaseSelectAll(input) {
+    if (!input || pendingSelectAllInput === input) pendingSelectAllInput = null;
+}
+
 function revealFieldAbovePad(input) {
     if (!input || !numPad || numPad.hidden) return;
     syncNumPadSpace();
@@ -516,6 +537,7 @@ function revealFieldAbovePad(input) {
     } else if (rect.top < gap) {
         scrollPageBy(rect.top - gap);
     }
+    keepSelectAll(input);
 }
 
 function showNumPad(input) {
@@ -526,7 +548,12 @@ function showNumPad(input) {
     numPadInput = input;
     numPad.hidden = false;
     document.body.classList.add('num-pad-open');
-    requestAnimationFrame(() => revealFieldAbovePad(input));
+    requestAnimationFrame(() => {
+        revealFieldAbovePad(input);
+        keepSelectAll(input);
+        setTimeout(() => keepSelectAll(input), 0);
+        setTimeout(() => keepSelectAll(input), 50);
+    });
 }
 
 function replaceFieldSelection(input, text) {
@@ -554,6 +581,7 @@ function backspaceField(input) {
 function handleNumPadKey(key) {
     const input = numPadInput;
     if (!input || input.readOnly) return;
+    releaseSelectAll(input);
     if (key === 'done') {
         confirmFieldEdit(input);
         hideNumPad();
@@ -696,16 +724,29 @@ function confirmFieldEdit(input) {
 }
 
 function bindFieldChrome(field, input) {
+    input.addEventListener('pointerdown', () => {
+        if (input.readOnly) return;
+        if (document.activeElement === input) releaseSelectAll(input);
+    });
     input.addEventListener('focus', () => {
         if (input.readOnly) return;
         applyInputMode(input);
         beginFieldEdit(input);
         field.classList.add('is-editing');
-        input.select();
+        pendingSelectAllInput = input;
+        selectAllField(input);
         syncColumnWidths();
+        keepSelectAll(input);
         showNumPad(input);
     });
+    input.addEventListener('pointerup', () => {
+        keepSelectAll(input);
+    });
+    input.addEventListener('click', () => {
+        keepSelectAll(input);
+    });
     input.addEventListener('blur', () => {
+        releaseSelectAll(input);
         const changed = commitFieldEdit(input);
         if (!changed && field.isConnected) {
             field.classList.remove('is-editing');
@@ -716,6 +757,7 @@ function bindFieldChrome(field, input) {
     });
     input.addEventListener('keydown', (event) => {
         if (input.readOnly) return;
+        releaseSelectAll(input);
         if (event.key === 'Enter') {
             event.preventDefault();
             confirmFieldEdit(input);
