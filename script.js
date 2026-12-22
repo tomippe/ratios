@@ -19,6 +19,7 @@ const STORAGE_KEY = 'ratios-state';
 const numPad = typeof document !== 'undefined' ? document.getElementById('numPad') : null;
 let numPadInput = null;
 let pendingSelectAllInput = null;
+let restoringFieldFocus = false;
 
 function defaultState() {
     return {
@@ -704,7 +705,7 @@ function setFieldToOne(input) {
     if (!fieldDraft.active || fieldDraft.input !== input) beginFieldEdit(input);
     input.value = '1';
     commitFieldEdit(input, { keepFocus: true });
-    document.activeElement?.select?.();
+    if (document.activeElement) selectAllField(document.activeElement);
 }
 
 function confirmFieldEdit(input) {
@@ -750,6 +751,7 @@ function bindFieldChrome(field, input) {
         keepSelectAll(input);
     });
     input.addEventListener('blur', () => {
+        if (restoringFieldFocus) return;
         releaseSelectAll(input);
         const changed = commitFieldEdit(input);
         if (!changed && field.isConnected) {
@@ -937,7 +939,7 @@ function stepFieldValue(input, direction) {
     input.value = Number.isInteger(next) ? String(next) : String(next);
     if (!fieldDraft.active || fieldDraft.input !== input) beginFieldEdit(input);
     commitFieldEdit(input, { keepFocus: true });
-    document.activeElement?.select?.();
+    if (document.activeElement) selectAllField(document.activeElement);
 }
 
 function prefersReducedMotion() {
@@ -1308,25 +1310,36 @@ function refreshKeepingFocus(input) {
     const role = input.dataset.role;
     const start = input.selectionStart;
     const end = input.selectionEnd;
-    renderRows();
+    const scrollX = window.scrollX;
+    const scrollY = window.scrollY;
+    restoringFieldFocus = true;
+    try {
+        renderRows();
 
-    let next = null;
-    if (input === scaleInput) {
-        next = scaleInput;
-    } else if (role === 'total') {
-        next = bottomRow.querySelector('[data-role="total"]');
-    } else if (row === 'top') {
-        next = topRow.querySelector(`.term-num[data-index="${index}"]`);
-    } else if (row === 'bottom') {
-        next = bottomRow.querySelector(`.term-num[data-index="${index}"]`);
-    }
-    if (next) {
-        next.focus();
-        next.closest('.num-field')?.classList.add('is-editing');
-        syncColumnWidths();
-        if (typeof next.setSelectionRange === 'function' && typeof start === 'number' && typeof end === 'number') {
-            next.setSelectionRange(start, end);
+        let next = null;
+        if (input === scaleInput) {
+            next = scaleInput;
+        } else if (role === 'total') {
+            next = bottomRow.querySelector('[data-role="total"]');
+        } else if (row === 'top') {
+            next = topRow.querySelector(`.term-num[data-index="${index}"]`);
+        } else if (row === 'bottom') {
+            next = bottomRow.querySelector(`.term-num[data-index="${index}"]`);
         }
+        if (next) {
+            if (numPadInput) numPadInput = next;
+            next.focus({ preventScroll: true });
+            next.closest('.num-field')?.classList.add('is-editing');
+            syncColumnWidths();
+            if (typeof next.setSelectionRange === 'function' && typeof start === 'number' && typeof end === 'number') {
+                next.setSelectionRange(start, end);
+            }
+        }
+        window.scrollTo(scrollX, scrollY);
+        document.documentElement.scrollTop = scrollY;
+        document.body.scrollTop = scrollY;
+    } finally {
+        restoringFieldFocus = false;
     }
 }
 
