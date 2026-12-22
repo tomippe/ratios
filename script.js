@@ -481,11 +481,41 @@ function syncViewportHeight() {
     document.documentElement.style.setProperty('--app-height', `${Math.round(height)}px`);
 }
 
+function scrollPageBy(delta) {
+    if (!delta) return;
+    window.scrollBy(0, delta);
+    document.documentElement.scrollTop += delta;
+    document.body.scrollTop += delta;
+}
+
 function hideNumPad() {
     numPadInput = null;
     if (!numPad) return;
     numPad.hidden = true;
     document.body.classList.remove('num-pad-open');
+    document.documentElement.style.removeProperty('--num-pad-height');
+    document.documentElement.scrollTop = 0;
+    document.body.scrollTop = 0;
+    window.scrollTo(0, 0);
+}
+
+function syncNumPadSpace() {
+    if (!numPad || numPad.hidden) return;
+    const height = Math.ceil(numPad.getBoundingClientRect().height);
+    document.documentElement.style.setProperty('--num-pad-height', `${height}px`);
+}
+
+function revealFieldAbovePad(input) {
+    if (!input || !numPad || numPad.hidden) return;
+    syncNumPadSpace();
+    const padTop = numPad.getBoundingClientRect().top;
+    const rect = input.getBoundingClientRect();
+    const gap = 12;
+    if (rect.bottom + gap > padTop) {
+        scrollPageBy(rect.bottom + gap - padTop);
+    } else if (rect.top < gap) {
+        scrollPageBy(rect.top - gap);
+    }
 }
 
 function showNumPad(input) {
@@ -496,6 +526,7 @@ function showNumPad(input) {
     numPadInput = input;
     numPad.hidden = false;
     document.body.classList.add('num-pad-open');
+    requestAnimationFrame(() => revealFieldAbovePad(input));
 }
 
 function replaceFieldSelection(input, text) {
@@ -1445,6 +1476,7 @@ window.addEventListener('resize', () => {
 window.visualViewport?.addEventListener('resize', () => {
     syncViewportHeight();
     syncColumnWidths();
+    if (numPadInput) revealFieldAbovePad(numPadInput);
 });
 window.visualViewport?.addEventListener('scroll', syncViewportHeight);
 if (document.fonts?.ready) {

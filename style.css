@@ -24,6 +24,15 @@
     box-sizing: border-box;
     margin: 0;
     padding: 0;
+    touch-action: manipulation;
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+.num,
+.num-field {
+    user-select: text;
+    -webkit-user-select: text;
 }
 
 html,
@@ -346,6 +355,7 @@ body.terms-changing .mark {
     border-radius: 4px;
     -webkit-appearance: none;
     appearance: none;
+    touch-action: none;
 }
 
 .scale-block input[type="range"]::-webkit-slider-thumb {
@@ -593,6 +603,30 @@ body[data-terms="10"] { --num-size: clamp(1.15rem, 2.9vw, 2.2rem); --num-width: 
 
 .num-pad-done:active {
     background: color-mix(in srgb, var(--text-primary) 86%, var(--bg-color));
+}
+
+html:has(body.num-pad-open) {
+    height: auto;
+    min-height: var(--app-height, 100svh);
+    overflow-y: auto;
+}
+
+body.num-pad-open {
+    height: auto;
+    min-height: var(--app-height, 100svh);
+    overflow-x: hidden;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: calc(var(--num-pad-height, 280px) + 12px);
+}
+
+body.num-pad-open .app {
+    flex: 0 0 auto;
+    justify-content: flex-start;
+}
+
+body.num-pad-open .apps-logo {
+    margin-top: 16px;
 }
 
 @media (max-height: 520px) {
