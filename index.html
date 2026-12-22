@@ -63,14 +63,21 @@
         <button type="button" data-key="3">3</button>
         <button type="button" data-key="4">4</button>
         <button type="button" data-key="5">5</button>
+        <button type="button" data-key="/">/</button>
         <button type="button" data-key="6">6</button>
         <button type="button" data-key="7">7</button>
         <button type="button" data-key="8">8</button>
         <button type="button" data-key="9">9</button>
-        <button type="button" data-key=".">.</button>
         <button type="button" data-key="0">0</button>
-        <button type="button" data-key="/">/</button>
-        <button type="button" data-key="backspace" aria-label="1文字削除">⌫</button>
+        <button type="button" data-key=".">.</button>
+        <button type="button" data-key="backspace" class="num-pad-bs" aria-label="1文字削除">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <path d="M8.2 5h12.3A1.5 1.5 0 0 1 22 6.5v11a1.5 1.5 0 0 1-1.5 1.5H8.2L2.6 12.8a1.2 1.2 0 0 1 0-1.6L8.2 5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+                <path d="M11.2 9.2 16.8 14.8M16.8 9.2 11.2 14.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+            </svg>
+        </button>
+        <button type="button" data-key="up" aria-label="増やす">↑</button>
+        <button type="button" data-key="down" aria-label="減らす">↓</button>
         <button type="button" data-key="done" class="num-pad-done">OK</button>
     </div>
     <script src="script.js"></script>

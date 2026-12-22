@@ -563,8 +563,8 @@ body[data-terms="10"] { --num-size: clamp(1.15rem, 2.9vw, 2.2rem); --num-width: 
     bottom: 0;
     z-index: 20;
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 8px;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 6px;
     padding:
         10px
         max(12px, env(safe-area-inset-right))
@@ -580,6 +580,9 @@ body[data-terms="10"] { --num-size: clamp(1.15rem, 2.9vw, 2.2rem); --num-width: 
 
 .num-pad button {
     appearance: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     min-height: 48px;
     border: 0;
     border-radius: 12px;
@@ -595,8 +598,25 @@ body[data-terms="10"] { --num-size: clamp(1.15rem, 2.9vw, 2.2rem); --num-width: 
     background: color-mix(in srgb, var(--text-primary) 16%, transparent);
 }
 
+.num-pad-bs,
 .num-pad-done {
     grid-column: span 2;
+}
+
+.num-pad button.num-pad-bs svg {
+    width: 28px;
+    height: 28px;
+    display: block;
+}
+
+@media (max-width: 720px) {
+    .num-pad button.num-pad-bs svg {
+        width: 32px;
+        height: 32px;
+    }
+}
+
+.num-pad-done {
     color: var(--bg-color);
     background: var(--text-primary);
 }

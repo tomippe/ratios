@@ -591,6 +591,10 @@ function handleNumPadKey(key) {
         backspaceField(input);
         return;
     }
+    if (key === 'up' || key === 'down') {
+        stepFieldValue(input, key === 'up' ? 1 : -1);
+        return;
+    }
     replaceFieldSelection(input, key);
 }
 

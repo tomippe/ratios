@@ -20,3 +20,4 @@ alwaysApply: true
 - 本体 URL: `https://apps.tomippe.jp/ratios/run/`（`run/index.html` をルートの `index.html` と同一内容で配置）
 - PWA対応: Service Worker (`sw.js`) + `manifest.json`
 - `-app` オプション: なし
+- リモート git: GitHub `Tomippe/ratios`。ビルド準備で origin が無ければ作成し、必ず push する
