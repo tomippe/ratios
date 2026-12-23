@@ -5,6 +5,7 @@ const SCALE_MAX = 1000;
 const SCALE_STEPS = buildScaleSteps();
 const SLIDER_MAX = SCALE_STEPS.length - 1;
 const DISPLAY_DECIMALS = 3;
+const SCIENTIFIC_DIGIT_LIMIT = 9;
 const ANIM_MS = 300;
 const TERM_TRANSITION_MS = 280;
 
@@ -313,6 +314,60 @@ function formatComputedPlain(f, useFraction) {
     return formatDecimalPlain(f);
 }
 
+function plainDigitCount(text) {
+    return String(text || '').replace(/[^0-9]/g, '').length;
+}
+
+function needsScientificDisplay(text, num) {
+    if (plainDigitCount(text) > SCIENTIFIC_DIGIT_LIMIT) return true;
+    return Number.isFinite(num) && Math.abs(num) >= 10 ** SCIENTIFIC_DIGIT_LIMIT;
+}
+
+function scientificDisplayModel(num, rounded) {
+    if (!Number.isFinite(num) || num === 0) {
+        return {
+            html: '0',
+            text: '0',
+            rounded: Boolean(rounded),
+            chars: 1,
+            number: num,
+            scientific: true,
+            fraction: false,
+        };
+    }
+    const sign = num < 0 ? '-' : '';
+    const abs = Math.abs(num);
+    let exp = Math.floor(Math.log10(abs));
+    let mant = abs / (10 ** exp);
+    let mantRounded = Math.round(mant * 1000) / 1000;
+    if (mantRounded >= 10) {
+        mantRounded /= 10;
+        exp += 1;
+    }
+    const mantText = String(mantRounded);
+    const expText = String(exp);
+    const html = `${sign}${mantText}<small>e${expText}</small>`;
+    const chars = sign.length + mantText.length + (1 + expText.length) * 0.8;
+    const exact = mantRounded * (10 ** exp);
+    return {
+        html,
+        text: `${sign}${mantText}e${expText}`,
+        rounded: Boolean(rounded) || Math.abs(exact - abs) > Math.max(abs * 1e-12, 1e-9),
+        chars: Math.max(chars, 1),
+        number: num,
+        scientific: true,
+        fraction: false,
+    };
+}
+
+function applyScientificIfNeeded(model, num) {
+    if (!model || !needsScientificDisplay(model.text, num)) return model;
+    const sci = scientificDisplayModel(num, true);
+    sci.text = model.text;
+    sci.fraction = Boolean(model.fraction);
+    return sci;
+}
+
 function decimalDisplayModel(f) {
     const milli = roundFracToMilli(f);
     const parts = milliToDecimalParts(milli);
@@ -399,18 +454,18 @@ function computedDisplayModel(f, useFraction) {
     }
     if (useFraction) {
         const text = formatFrac(f);
-        return {
+        return applyScientificIfNeeded({
             html: text,
             text,
             rounded: false,
             chars: Math.max(text.length, 1),
             number: fracToNumber(f),
             fraction: f.d !== 1n,
-        };
+        }, fracToNumber(f));
     }
     const model = decimalDisplayModel(f);
     model.fraction = false;
-    return model;
+    return applyScientificIfNeeded(model, model.number);
 }
 
 function rawDisplayModel(raw) {
@@ -424,18 +479,18 @@ function rawDisplayModel(raw) {
     }
     if (rawHasFraction(raw)) {
         const text = formatFrac(parsed);
-        return {
+        return applyScientificIfNeeded({
             html: escapeHtml(text),
             text,
             rounded: false,
             chars: Math.max(text.length, 1),
             number: fracToNumber(parsed),
             fraction: parsed.d !== 1n,
-        };
+        }, fracToNumber(parsed));
     }
     const model = decimalDisplayModel(parsed);
     model.html = model.html;
-    return model;
+    return applyScientificIfNeeded(model, model.number);
 }
 
 function escapeHtml(text) {
@@ -498,7 +553,10 @@ function visualChars(input) {
 }
 
 function widthForChars(chars) {
-    return `${Math.max(chars + 0.6, 2.2)}ch`;
+    const n = Math.max(Number(chars) || 1, 1);
+    const base = Math.max(n + 0.6, 2.2);
+    const tracking = Math.max(n - 1, 0) * 0.04;
+    return `calc(${base}ch + ${tracking}em + 0.16em)`;
 }
 
 function fitInput(input) {
@@ -1076,6 +1134,29 @@ function startCountAnimation(field, input, key, from, to, finalModel) {
         delete animTargets[key];
         syncColumnWidths();
     };
+
+    if (finalModel.scientific || needsScientificDisplay(String(Math.round(Math.abs(from))), from)
+        || needsScientificDisplay(String(Math.round(Math.abs(to))), to)) {
+        const startedAt = { value: null };
+        const animateScientific = (timestamp) => {
+            const start = startedAt.value ?? timestamp;
+            startedAt.value = start;
+            const elapsed = timestamp - start;
+            if (elapsed >= ANIM_MS) {
+                finish();
+                return;
+            }
+            const progress = elapsed / ANIM_MS;
+            const current = from + (to - from) * progress;
+            const live = scientificDisplayModel(current, rounded);
+            shownNumbers[key] = current;
+            paintDisplay(field, live);
+            syncColumnWidths();
+            animFrames[key] = requestAnimationFrame(animateScientific);
+        };
+        animFrames[key] = requestAnimationFrame(animateScientific);
+        return;
+    }
 
     const paintParts = (integerPart, decimalValue, digits, showDecimal) => {
         const live = animatedDisplayModel(integerPart, decimalValue, digits, showDecimal, rounded);
