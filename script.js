@@ -540,27 +540,61 @@ function compute() {
     return result;
 }
 
-function contentChars(input) {
-    return Math.max(input.value.length, (input.placeholder || '').length, 1);
+let textMeasurer = null;
+
+function getTextMeasurer() {
+    if (textMeasurer || typeof document === 'undefined') return textMeasurer;
+    textMeasurer = document.createElement('span');
+    textMeasurer.setAttribute('aria-hidden', 'true');
+    textMeasurer.style.cssText = 'position:absolute;left:-9999px;top:0;visibility:hidden;white-space:nowrap;pointer-events:none;';
+    document.body.appendChild(textMeasurer);
+    return textMeasurer;
 }
 
-function visualChars(input) {
+function measureInputTextWidth(input, text) {
+    const measurer = getTextMeasurer();
+    if (!measurer) return 36;
+    const cs = getComputedStyle(input);
+    measurer.style.font = cs.font;
+    measurer.style.fontWeight = cs.fontWeight;
+    measurer.style.fontSize = cs.fontSize;
+    measurer.style.fontFamily = cs.fontFamily;
+    measurer.style.fontStyle = cs.fontStyle;
+    measurer.style.letterSpacing = cs.letterSpacing;
+    measurer.style.fontVariantNumeric = cs.fontVariantNumeric;
+    measurer.textContent = text || input.placeholder || '0';
+    const pad = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
+    return Math.ceil(measurer.getBoundingClientRect().width + pad + 10);
+}
+
+function measureDisplayTextWidth(display) {
+    if (!display || typeof document === 'undefined') return 0;
+    const clone = display.cloneNode(true);
+    clone.style.position = 'absolute';
+    clone.style.left = '-9999px';
+    clone.style.top = '0';
+    clone.style.right = 'auto';
+    clone.style.width = 'max-content';
+    clone.style.visibility = 'hidden';
+    document.body.appendChild(clone);
+    const width = Math.ceil(clone.getBoundingClientRect().width + 10);
+    clone.remove();
+    return width;
+}
+
+function fieldPixelWidth(input) {
     const field = input.closest('.num-field');
-    if (field && !field.classList.contains('is-editing') && field.dataset.chars) {
-        return Number(field.dataset.chars);
+    const editing = Boolean(field?.classList.contains('is-editing') || document.activeElement === input);
+    if (!editing && field) {
+        const displayWidth = measureDisplayTextWidth(field.querySelector('.num-display'));
+        if (displayWidth > 0) return displayWidth;
     }
-    return contentChars(input);
-}
-
-function widthForChars(chars) {
-    const n = Math.max(Number(chars) || 1, 1);
-    const base = Math.max(n + 0.6, 2.2);
-    const tracking = Math.max(n - 1, 0) * 0.04;
-    return `calc(${base}ch + ${tracking}em + 0.16em)`;
+    return measureInputTextWidth(input, input.value);
 }
 
 function fitInput(input) {
-    input.style.width = widthForChars(visualChars(input));
+    if (!input) return;
+    input.style.width = `${fieldPixelWidth(input)}px`;
 }
 
 function syncColumnWidths() {
@@ -570,7 +604,7 @@ function syncColumnWidths() {
         const top = topRow.querySelector(`.term-num[data-index="${i}"]`);
         const bottom = bottomRow.querySelector(`.term-num[data-index="${i}"]`);
         if (!top || !bottom) continue;
-        const width = widthForChars(Math.max(visualChars(top), visualChars(bottom)));
+        const width = `${Math.max(fieldPixelWidth(top), fieldPixelWidth(bottom))}px`;
         top.style.width = width;
         bottom.style.width = width;
     }
@@ -578,7 +612,7 @@ function syncColumnWidths() {
     const topTotal = topRow.querySelector('.total-num');
     const bottomTotal = bottomRow.querySelector('.total-num');
     if (topTotal && bottomTotal) {
-        const width = widthForChars(Math.max(visualChars(topTotal), visualChars(bottomTotal)));
+        const width = `${Math.max(fieldPixelWidth(topTotal), fieldPixelWidth(bottomTotal))}px`;
         topTotal.style.width = width;
         bottomTotal.style.width = width;
     }
@@ -586,12 +620,29 @@ function syncColumnWidths() {
     const topProduct = topRow.querySelector('.product-num');
     const bottomProduct = bottomRow.querySelector('.product-num');
     if (topProduct && bottomProduct) {
-        const width = widthForChars(Math.max(visualChars(topProduct), visualChars(bottomProduct)));
+        const width = `${Math.max(fieldPixelWidth(topProduct), fieldPixelWidth(bottomProduct))}px`;
         topProduct.style.width = width;
         bottomProduct.style.width = width;
     }
 
     if (scaleInput) fitInput(scaleInput);
+
+    const active = document.activeElement;
+    if (active instanceof HTMLInputElement && active.classList.contains('num')
+        && active.scrollWidth > active.clientWidth + 0.5) {
+        const next = `${Math.ceil(active.scrollWidth + 8)}px`;
+        active.style.width = next;
+        const pair = active.dataset.role === 'product'
+            ? (active.dataset.row === 'top' ? bottomRow : topRow)?.querySelector('.product-num')
+            : active.dataset.role === 'total'
+                ? (active.dataset.row === 'top' ? bottomRow : topRow)?.querySelector('.total-num')
+                : active.dataset.index != null
+                    ? (active.dataset.row === 'top' ? bottomRow : topRow)
+                        ?.querySelector(`.term-num[data-index="${active.dataset.index}"]`)
+                    : null;
+        if (pair) pair.style.width = next;
+    }
+
     syncTotalWrap();
 }
 
