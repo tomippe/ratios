@@ -17,6 +17,10 @@ const addTermBtn = typeof document !== 'undefined' ? document.getElementById('ad
 const removeTermBtn = typeof document !== 'undefined' ? document.getElementById('removeTerm') : null;
 const clearBtn = typeof document !== 'undefined' ? document.getElementById('clearBtn') : null;
 const STORAGE_KEY = 'ratios-state';
+const TOP_PARAM_KEYS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j'];
+const BOTTOM_PARAM_KEYS = ['l', 'm', 'n', 'o', 'p', 'q', 'r', 's', 't', 'u'];
+const DRIVER_PARAM_KEYS = new Set(['k', ...BOTTOM_PARAM_KEYS, 'v', 'w']);
+const RECOGNIZED_PARAM_KEYS = new Set([...TOP_PARAM_KEYS, ...DRIVER_PARAM_KEYS]);
 const numPad = typeof document !== 'undefined' ? document.getElementById('numPad') : null;
 let numPadInput = null;
 let pendingSelectAllInput = null;
@@ -1794,6 +1798,146 @@ function applyState(next) {
     state.driverRaw = next.driverRaw;
 }
 
+function defaultTopRaw(index) {
+    if (index === 0) return '2';
+    if (index === 1) return '3';
+    return String(index + 2);
+}
+
+function fallbackParamRaw(raw, fallback) {
+    const text = raw == null ? '' : String(raw);
+    return parseNumber(text) ? text : fallback;
+}
+
+function queryEntries(search) {
+    const raw = String(search || '');
+    const params = new URLSearchParams(raw.startsWith('?') ? raw.slice(1) : raw);
+    return [...params.entries()];
+}
+
+function hasRecognizedQueryArgs(search) {
+    return queryEntries(search).some(([key]) => RECOGNIZED_PARAM_KEYS.has(key));
+}
+
+function lastQueryValue(entries, key) {
+    let found = false;
+    let value = '';
+    for (const [entryKey, entryValue] of entries) {
+        if (entryKey === key) {
+            found = true;
+            value = entryValue;
+        }
+    }
+    return found ? value : null;
+}
+
+function driverFromParam(key, value, termCount) {
+    if (key === 'k') {
+        return { driver: { kind: 'scale' }, driverRaw: fallbackParamRaw(value, '4') };
+    }
+    if (key === 'v') {
+        return { driver: { kind: 'total' }, driverRaw: fallbackParamRaw(value, '1') };
+    }
+    if (key === 'w') {
+        return { driver: { kind: 'product' }, driverRaw: fallbackParamRaw(value, '1') };
+    }
+    const index = BOTTOM_PARAM_KEYS.indexOf(key);
+    if (index < 0 || index >= termCount) return null;
+    return { driver: { kind: 'term', index }, driverRaw: fallbackParamRaw(value, '1') };
+}
+
+function stateFromQuery(search) {
+    const entries = queryEntries(search);
+    const packed = [];
+    for (const key of TOP_PARAM_KEYS) {
+        const value = lastQueryValue(entries, key);
+        if (value != null) packed.push(value);
+    }
+
+    let termCount;
+    let topRaw;
+    if (packed.length === 0) {
+        termCount = 2;
+        topRaw = ['2', '3'];
+    } else if (packed.length === 1) {
+        termCount = 2;
+        topRaw = [fallbackParamRaw(packed[0], '2'), '3'];
+    } else {
+        termCount = Math.min(MAX_TERMS, packed.length);
+        topRaw = packed.slice(0, termCount).map((raw, index) => fallbackParamRaw(raw, defaultTopRaw(index)));
+    }
+
+    const driverCandidates = entries.filter(([key]) => DRIVER_PARAM_KEYS.has(key));
+    let chosen = null;
+    for (let i = driverCandidates.length - 1; i >= 0; i -= 1) {
+        const resolved = driverFromParam(driverCandidates[i][0], driverCandidates[i][1], termCount);
+        if (resolved) {
+            chosen = resolved;
+            break;
+        }
+    }
+    if (!chosen) {
+        chosen = { driver: { kind: 'scale' }, driverRaw: '4' };
+    }
+
+    return {
+        termCount,
+        topRaw,
+        driver: chosen.driver,
+        driverRaw: chosen.driverRaw,
+    };
+}
+
+function isDefaultUrlState() {
+    return state.termCount === 2
+        && state.topRaw.length === 2
+        && state.topRaw[0] === '2'
+        && state.topRaw[1] === '3'
+        && state.driver?.kind === 'scale'
+        && state.driverRaw === '4';
+}
+
+function currentDriverParam() {
+    if (state.driver?.kind === 'total') return ['v', state.driverRaw];
+    if (state.driver?.kind === 'product') return ['w', state.driverRaw];
+    if (state.driver?.kind === 'term') {
+        const key = BOTTOM_PARAM_KEYS[state.driver.index];
+        if (key) return [key, state.driverRaw];
+    }
+    if (state.driver?.kind === 'scale' && state.driverRaw) return ['k', state.driverRaw];
+    return ['k', '4'];
+}
+
+function canonicalQueryString() {
+    if (isDefaultUrlState()) return '';
+    const params = new URLSearchParams();
+    for (let i = 0; i < state.termCount; i += 1) {
+        params.set(TOP_PARAM_KEYS[i], state.topRaw[i] || defaultTopRaw(i));
+    }
+    const [driverKey, driverValue] = currentDriverParam();
+    params.set(driverKey, driverValue);
+    return params.toString();
+}
+
+function syncUrlFromState() {
+    if (typeof window === 'undefined' || typeof history === 'undefined' || !window.location) return;
+    const query = canonicalQueryString();
+    const path = window.location.pathname || '/';
+    const hash = window.location.hash || '';
+    const next = query ? `${path}?${query}${hash}` : `${path}${hash}`;
+    const current = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+    if (current === next) return;
+    history.replaceState(null, '', next);
+}
+
+function loadInitialState() {
+    if (typeof window !== 'undefined' && hasRecognizedQueryArgs(window.location.search)) {
+        applyState(stateFromQuery(window.location.search));
+        return;
+    }
+    loadState();
+}
+
 function isValidDriver(driver, termCount) {
     if (driver == null) return true;
     if (driver.kind === 'scale' || driver.kind === 'total' || driver.kind === 'product') return true;
@@ -1828,13 +1972,15 @@ function loadState() {
 }
 
 function saveState() {
-    if (typeof localStorage === 'undefined') return;
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({
-        termCount: state.termCount,
-        topRaw: state.topRaw,
-        driver: state.driver,
-        driverRaw: state.driverRaw,
-    }));
+    if (typeof localStorage !== 'undefined') {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+            termCount: state.termCount,
+            topRaw: state.topRaw,
+            driver: state.driver,
+            driverRaw: state.driverRaw,
+        }));
+    }
+    syncUrlFromState();
 }
 
 function fieldNumberKey(input) {
@@ -1987,7 +2133,7 @@ if (document.fonts?.ready) {
     document.fonts.ready.then(() => syncColumnWidths());
 }
 
-loadState();
+loadInitialState();
 renderRows();
 }
 
@@ -2004,5 +2150,10 @@ if (typeof module !== 'undefined') {
         divFrac,
         sliderToScale,
         scaleToSlider,
+        hasRecognizedQueryArgs,
+        stateFromQuery,
+        canonicalQueryString,
+        applyState,
+        defaultState,
     };
 }

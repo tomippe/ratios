@@ -6,6 +6,7 @@
 - スクリーンショットメディア ID: **2815**
 - URL: https://apps.tomippe.jp/ratios/
 - アプリ本体: https://apps.tomippe.jp/ratios/run/
+- favicon: 紹介ページと本体で同じ 512×512 `favicon.png` を使う
 
 ## ACF
 

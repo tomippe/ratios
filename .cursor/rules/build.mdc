@@ -16,7 +16,8 @@ alwaysApply: true
 
 ## 固有設定
 
-- 対象ファイル: `index.html`, `style.css`, `script.js`, `sw.js`, `manifest.json`, `apps-logo.svg`, `.htaccess`
+- 対象ファイル: `index.html`, `style.css`, `script.js`, `sw.js`, `manifest.json`, `favicon.png`, `apple-touch-icon.png`, `apps-logo.svg`, `.htaccess`
+- favicon: 512×512 の `favicon.png` を紹介ページと `/ratios/run/` で共用する。紹介 URL `/{slug}/favicon.png` は WordPress テーマがこの 512 を返す
 - 本体 URL: `https://apps.tomippe.jp/ratios/run/`（`run/index.html` をルートの `index.html` と同一内容で配置）
 - PWA対応: Service Worker (`sw.js`) + `manifest.json`
 - `-app` オプション: なし
