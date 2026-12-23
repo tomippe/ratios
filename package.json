@@ -1,6 +1,6 @@
 {
   "name": "ratios",
-  "version": "1.0.8",
+  "version": "1.0.9",
   "description": "Ratio calculator with totals and scale",
   "main": "index.html",
   "scripts": {
