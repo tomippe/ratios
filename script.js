@@ -166,6 +166,80 @@ function sumTerms(values) {
     return values.reduce((acc, v) => addFrac(acc, v), frac(0n));
 }
 
+function productTerms(values) {
+    return values.reduce((acc, v) => mulFrac(acc, v), frac(1n));
+}
+
+function powFrac(value, exp) {
+    let result = frac(1n);
+    for (let i = 0; i < exp; i += 1) result = mulFrac(result, value);
+    return result;
+}
+
+function integerNthRoot(value, n) {
+    if (value < 0n || n <= 0) return null;
+    if (value === 0n || value === 1n || n === 1) return value;
+    let low = 1n;
+    let high = value;
+    while (low <= high) {
+        const mid = (low + high) / 2n;
+        let pow = 1n;
+        let overflow = false;
+        for (let i = 0; i < n; i += 1) {
+            pow *= mid;
+            if (pow > value) {
+                overflow = true;
+                break;
+            }
+        }
+        if (!overflow && pow === value) return mid;
+        if (overflow || pow > value) high = mid - 1n;
+        else low = mid + 1n;
+    }
+    return null;
+}
+
+function exactNthRoot(value, n) {
+    if (!value || n <= 0) return null;
+    const rootN = integerNthRoot(value.n, n);
+    const rootD = integerNthRoot(value.d, n);
+    if (rootN == null || rootD == null) return null;
+    return frac(rootN, rootD);
+}
+
+function numberToFrac(value) {
+    if (!Number.isFinite(value) || value <= 0) return null;
+    let x = value;
+    let a = Math.floor(x);
+    let h1 = 1;
+    let k1 = 0;
+    let h = a;
+    let k = 1;
+    let fracPart = x - a;
+    for (let i = 0; i < 24 && fracPart > 1e-12; i += 1) {
+        x = 1 / fracPart;
+        a = Math.floor(x);
+        const h2 = h1;
+        const k2 = k1;
+        h1 = h;
+        k1 = k;
+        h = a * h + h2;
+        k = a * k + k2;
+        if (!Number.isFinite(h) || !Number.isFinite(k) || k > 1e9) break;
+        fracPart = x - a;
+    }
+    if (!Number.isFinite(h) || !Number.isFinite(k) || k === 0) return null;
+    return frac(BigInt(Math.round(h)), BigInt(Math.round(k)));
+}
+
+function scaleFromProduct(bottomProduct, topProduct, termCount) {
+    const ratio = divFrac(bottomProduct, topProduct);
+    if (!ratio) return null;
+    const exact = exactNthRoot(ratio, termCount);
+    if (exact) return exact;
+    return numberToFrac(Math.pow(fracToNumber(ratio), 1 / termCount));
+}
+
 function buildScaleSteps() {
     const steps = [];
     for (let i = 1; i <= 9; i += 1) steps.push(i / 100);
@@ -374,12 +448,15 @@ function escapeHtml(text) {
 function compute() {
     const top = parseTopTerms();
     const topTotal = top ? sumTerms(top) : null;
+    const topProduct = top ? productTerms(top) : null;
     const result = {
         top,
         topTotal,
+        topProduct,
         scale: null,
         bottom: null,
         bottomTotal: null,
+        bottomProduct: null,
     };
 
     if (!top || !state.driver) return result;
@@ -390,6 +467,9 @@ function compute() {
     } else if (state.driver.kind === 'total') {
         const bottomTotal = parseNumber(state.driverRaw);
         if (bottomTotal) scale = divFrac(bottomTotal, topTotal);
+    } else if (state.driver.kind === 'product') {
+        const bottomProduct = parseNumber(state.driverRaw);
+        if (bottomProduct && topProduct) scale = scaleFromProduct(bottomProduct, topProduct, top.length);
     } else if (state.driver.kind === 'term') {
         const bottomTerm = parseNumber(state.driverRaw);
         const topTerm = top[state.driver.index];
@@ -401,6 +481,7 @@ function compute() {
     result.scale = scale;
     result.bottom = top.map((term) => mulFrac(term, scale));
     result.bottomTotal = mulFrac(topTotal, scale);
+    result.bottomProduct = mulFrac(topProduct, powFrac(scale, top.length));
     return result;
 }
 
@@ -444,6 +525,14 @@ function syncColumnWidths() {
         bottomTotal.style.width = width;
     }
 
+    const topProduct = topRow.querySelector('.product-num');
+    const bottomProduct = bottomRow.querySelector('.product-num');
+    if (topProduct && bottomProduct) {
+        const width = widthForChars(Math.max(visualChars(topProduct), visualChars(bottomProduct)));
+        topProduct.style.width = width;
+        bottomProduct.style.width = width;
+    }
+
     if (scaleInput) fitInput(scaleInput);
     syncTotalWrap();
 }
@@ -452,7 +541,7 @@ function syncTotalWrap() {
     if (!topRow || !bottomRow) return;
 
     [topRow, bottomRow].forEach((row) => {
-        const wrap = row.querySelector('.total-wrap');
+        const wrap = row.querySelector('.summary-wrap');
         const firstTerm = row.querySelector('.term:not(.is-leaving)');
         if (!wrap || !firstTerm) return;
 
@@ -700,12 +789,16 @@ function committedRawFor(input) {
         if (state.driver?.kind === 'scale') return state.driverRaw;
         return input.value;
     }
-    if (input.dataset.row === 'top') {
-        return state.topRaw[Number(input.dataset.index)] || '';
-    }
     if (input.dataset.role === 'total') {
         if (state.driver?.kind === 'total') return state.driverRaw;
         return input.value;
+    }
+    if (input.dataset.role === 'product') {
+        if (state.driver?.kind === 'product') return state.driverRaw;
+        return input.value;
+    }
+    if (input.dataset.row === 'top') {
+        return state.topRaw[Number(input.dataset.index)] || '';
     }
     if (input.dataset.row === 'bottom') {
         const index = Number(input.dataset.index);
@@ -721,13 +814,18 @@ function applyRawToState(input, raw) {
         state.driverRaw = raw.trim() ? raw : '';
         return;
     }
-    if (input.dataset.row === 'top') {
-        state.topRaw[Number(input.dataset.index)] = raw;
-        return;
-    }
     if (input.dataset.role === 'total') {
         state.driver = raw.trim() ? { kind: 'total' } : null;
         state.driverRaw = raw.trim() ? raw : '';
+        return;
+    }
+    if (input.dataset.role === 'product') {
+        state.driver = raw.trim() ? { kind: 'product' } : null;
+        state.driverRaw = raw.trim() ? raw : '';
+        return;
+    }
+    if (input.dataset.row === 'top') {
+        state.topRaw[Number(input.dataset.index)] = raw;
         return;
     }
     if (input.dataset.row === 'bottom') {
@@ -800,6 +898,56 @@ function confirmFieldEdit(input) {
     hideNumPad();
 }
 
+function editableFields() {
+    return [...document.querySelectorAll('input.num')].filter((input) => !input.readOnly);
+}
+
+function fieldIdentity(input) {
+    if (input === scaleInput) return { kind: 'scale' };
+    if (input.dataset.role === 'total') return { kind: 'total' };
+    if (input.dataset.role === 'product') return { kind: 'product' };
+    return { kind: 'term', row: input.dataset.row, index: input.dataset.index };
+}
+
+function findFieldByIdentity(identity) {
+    if (!identity) return null;
+    if (identity.kind === 'scale') return scaleInput;
+    if (identity.kind === 'total') return bottomRow?.querySelector('[data-role="total"]') || null;
+    if (identity.kind === 'product') return bottomRow?.querySelector('[data-role="product"]') || null;
+    const row = identity.row === 'top' ? topRow : bottomRow;
+    return row?.querySelector(`.term-num[data-index="${identity.index}"]`) || null;
+}
+
+function confirmAndMoveField(input, reverse) {
+    if (!input || input.readOnly) return;
+    const fields = editableFields();
+    const index = fields.indexOf(input);
+    if (index < 0 || fields.length === 0) {
+        confirmFieldEdit(input);
+        return;
+    }
+    const nextIndex = reverse
+        ? (index === 0 ? fields.length - 1 : index - 1)
+        : (index === fields.length - 1 ? 0 : index + 1);
+    const nextIdentity = fieldIdentity(fields[nextIndex]);
+    const field = input.closest('.num-field');
+    restoringFieldFocus = true;
+    try {
+        commitFieldEdit(input);
+        if (field?.isConnected) {
+            field.classList.remove('is-editing');
+            paintIdleField(field, input);
+            syncColumnWidths();
+        }
+        fieldDraft.active = false;
+        fieldDraft.input = null;
+        const next = findFieldByIdentity(nextIdentity);
+        next?.focus({ preventScroll: true });
+    } finally {
+        restoringFieldFocus = false;
+    }
+}
+
 function bindFieldChrome(field, input) {
     input.addEventListener('pointerdown', () => {
         if (input.readOnly) return;
@@ -839,6 +987,11 @@ function bindFieldChrome(field, input) {
         if (event.key === 'Enter') {
             event.preventDefault();
             confirmFieldEdit(input);
+            return;
+        }
+        if (event.key === 'Tab') {
+            event.preventDefault();
+            confirmAndMoveField(input, event.shiftKey);
             return;
         }
         if (event.key === 'Delete') {
@@ -1090,8 +1243,8 @@ function renderRows() {
         bottomRow.append(termEl('bottom', i, result));
     }
 
-    topRow.append(totalEl('top', result));
-    bottomRow.append(totalEl('bottom', result));
+    topRow.append(summaryEl('top', result));
+    bottomRow.append(summaryEl('bottom', result));
 
     addTermBtn.disabled = state.termCount >= MAX_TERMS;
     removeTermBtn.disabled = state.termCount <= MIN_TERMS;
@@ -1102,7 +1255,7 @@ function renderRows() {
 }
 
 function reconcileTermCount(prevCount) {
-    if (!topRow.querySelector('.term') || !topRow.querySelector('.total-wrap')) {
+    if (!topRow.querySelector('.term') || !topRow.querySelector('.summary-wrap')) {
         renderRows();
         return;
     }
@@ -1126,8 +1279,8 @@ function reconcileTermCount(prevCount) {
     leaving.forEach(({ term, width }) => playTermLeave(term, width));
 
     if (nextCount > prevCount) {
-        const topTotal = topRow.querySelector('.total-wrap');
-        const bottomTotal = bottomRow.querySelector('.total-wrap');
+        const topTotal = topRow.querySelector('.summary-wrap');
+        const bottomTotal = bottomRow.querySelector('.summary-wrap');
         for (let i = prevCount; i < nextCount; i += 1) {
             const topTerm = termEl('top', i, result);
             const bottomTerm = termEl('bottom', i, result);
@@ -1153,6 +1306,8 @@ function reconcileTermCount(prevCount) {
 
     fillTotal(topRow.querySelector('.total-wrap'), 'top', result);
     fillTotal(bottomRow.querySelector('.total-wrap'), 'bottom', result);
+    fillProduct(topRow.querySelector('.product-wrap'), 'top', result);
+    fillProduct(bottomRow.querySelector('.product-wrap'), 'bottom', result);
 
     addTermBtn.disabled = state.termCount >= MAX_TERMS;
     removeTermBtn.disabled = state.termCount <= MIN_TERMS;
@@ -1322,6 +1477,89 @@ function fillTotal(wrap, row, result) {
     }
 }
 
+function productEl(row, result) {
+    const wrap = document.createElement('div');
+    wrap.className = 'product-wrap';
+    const pi = document.createElement('span');
+    pi.className = 'mark mark-sigma';
+    pi.textContent = 'Π';
+    pi.setAttribute('aria-hidden', 'true');
+    wrap.append(pi);
+    const input = makeInput({
+        className: 'product-num',
+        label: row === 'top' ? '上の積' : '下の積',
+        readOnly: row === 'top',
+    });
+    input.dataset.row = row;
+    input.dataset.role = 'product';
+    const field = wrapNumField(input, 'var(--total)');
+    wrap.append(field);
+    if (row === 'bottom') {
+        input.addEventListener('input', () => {
+            if (!input.value.trim()) input.value = '1';
+            updateFieldDraft(input);
+            syncColumnWidths();
+        });
+    }
+    fillProduct(wrap, row, result);
+    return wrap;
+}
+
+function fillProduct(wrap, row, result) {
+    const input = wrap?.querySelector('.product-num');
+    const field = wrap?.querySelector('.num-field');
+    if (!input || !field) return;
+
+    if (row === 'top') {
+        input.placeholder = '';
+        if (result.topProduct) {
+            applyComputedDisplay(
+                field,
+                input,
+                'top-product',
+                result.topProduct,
+                topUsesFraction(),
+                true,
+            );
+        } else {
+            input.value = '';
+            field.dataset.kind = 'raw';
+            shownNumbers['top-product'] = null;
+            paintIdleField(field, input);
+        }
+        return;
+    }
+
+    const isDriver = state.driver?.kind === 'product';
+    input.placeholder = '·';
+    if (isDriver) {
+        input.value = state.driverRaw;
+        field.dataset.kind = 'raw';
+        paintIdleField(field, input);
+    } else if (result.bottomProduct) {
+        applyComputedDisplay(
+            field,
+            input,
+            'bottom-product',
+            result.bottomProduct,
+            inputsUseFraction(),
+            true,
+        );
+    } else {
+        input.value = '';
+        field.dataset.kind = 'raw';
+        shownNumbers['bottom-product'] = null;
+        paintIdleField(field, input);
+    }
+}
+
+function summaryEl(row, result) {
+    const wrap = document.createElement('div');
+    wrap.className = 'summary-wrap';
+    wrap.append(totalEl(row, result), productEl(row, result));
+    return wrap;
+}
+
 function ensureScaleField() {
     if (!scaleInput || scaleInput.closest('.num-field')) return scaleInput?.closest('.num-field');
     const field = document.createElement('div');
@@ -1393,6 +1631,8 @@ function refreshKeepingFocus(input) {
             next = scaleInput;
         } else if (role === 'total') {
             next = bottomRow.querySelector('[data-role="total"]');
+        } else if (role === 'product') {
+            next = bottomRow.querySelector('[data-role="product"]');
         } else if (row === 'top') {
             next = topRow.querySelector(`.term-num[data-index="${index}"]`);
         } else if (row === 'bottom') {
@@ -1424,7 +1664,7 @@ function applyState(next) {
 
 function isValidDriver(driver, termCount) {
     if (driver == null) return true;
-    if (driver.kind === 'scale' || driver.kind === 'total') return true;
+    if (driver.kind === 'scale' || driver.kind === 'total' || driver.kind === 'product') return true;
     return driver.kind === 'term'
         && Number.isInteger(driver.index)
         && driver.index >= 0
@@ -1468,6 +1708,7 @@ function saveState() {
 function fieldNumberKey(input) {
     if (input === scaleInput) return 'scale';
     if (input.dataset.role === 'total') return `${input.dataset.row}-total`;
+    if (input.dataset.role === 'product') return `${input.dataset.row}-product`;
     return `${input.dataset.row}-${input.dataset.index}`;
 }
 

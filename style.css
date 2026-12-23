@@ -119,7 +119,9 @@ header p {
 }
 
 .term,
-.total-wrap {
+.total-wrap,
+.product-wrap,
+.summary-wrap {
     display: flex;
     align-items: flex-end;
     justify-content: center;
@@ -273,13 +275,18 @@ body.terms-changing .mark {
     color: var(--term-color);
 }
 
-.total-wrap {
+.summary-wrap {
     margin-left: clamp(10px, 2.4vw, 28px);
     padding-left: clamp(10px, 2.4vw, 28px);
+    gap: clamp(10px, 2.4vw, 28px);
+}
+
+.total-wrap,
+.product-wrap {
     gap: 0.18em;
 }
 
-.total-wrap.is-wrapped {
+.summary-wrap.is-wrapped {
     flex-basis: 100%;
     justify-content: center;
     margin-left: 0;
@@ -311,11 +318,14 @@ body.terms-changing .mark {
 }
 
 .total-wrap .num-field,
-.total-num {
+.total-num,
+.product-wrap .num-field,
+.product-num {
     color: var(--total);
 }
 
-.total-num[readonly] {
+.total-num[readonly],
+.product-num[readonly] {
     cursor: default;
 }
 
@@ -452,7 +462,7 @@ body[data-terms="10"] { --num-size: clamp(1.15rem, 2.9vw, 2.2rem); --num-width: 
         gap: 0.2em 0.12em;
     }
 
-    .total-wrap {
+    .summary-wrap {
         flex-basis: 100%;
         justify-content: center;
         margin: 0.35em 0 0;
@@ -525,7 +535,7 @@ body[data-terms="10"] { --num-size: clamp(1.15rem, 2.9vw, 2.2rem); --num-width: 
         gap: 4px;
     }
 
-    .total-wrap {
+    .summary-wrap {
         margin-top: 0.15em;
         padding-top: 0.15em;
     }
@@ -712,13 +722,14 @@ body.num-pad-open .apps-logo {
         margin-top: 0;
     }
 
-    .total-wrap {
+    .summary-wrap {
         flex-basis: auto;
         justify-content: center;
         margin-left: clamp(8px, 1.8vw, 18px);
         padding-left: clamp(8px, 1.8vw, 18px);
         border-top: none;
         align-items: flex-end;
+        gap: clamp(8px, 1.8vw, 18px);
     }
 
     .apps-logo {
