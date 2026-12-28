@@ -99,13 +99,29 @@ function formatFrac(f) {
     return `${f.n}/${f.d}`;
 }
 
+function groupThousands(value) {
+    const text = String(value ?? '');
+    if (!text) return '';
+    const negative = text.startsWith('-');
+    const digits = negative ? text.slice(1) : text;
+    if (!/^\d+$/.test(digits)) return text;
+    const grouped = digits.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    return negative ? `-${grouped}` : grouped;
+}
+
+function formatFracGrouped(f) {
+    if (!f) return '';
+    if (f.d === 1n) return groupThousands(f.n.toString());
+    return `${groupThousands(f.n.toString())}/${groupThousands(f.d.toString())}`;
+}
+
 function normalizeInput(raw) {
     return raw
         .trim()
         .replace(/[０-９]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0))
         .replace(/．/g, '.')
         .replace(/／/g, '/')
-        .replace(/,/g, '')
+        .replace(/[,，]/g, '')
         .replace(/\s+/g, '');
 }
 
@@ -377,11 +393,12 @@ function decimalDisplayModel(f) {
     const parts = milliToDecimalParts(milli);
     const rounded = fracNeedsRounding(f);
     const sign = parts.negative ? '-' : '';
+    const groupedWhole = groupThousands(parts.whole);
     const html = parts.decimal
-        ? `${sign}${parts.whole}<small>.${parts.decimal}</small>`
-        : `${sign}${parts.whole}`;
+        ? `${sign}${groupedWhole}<small>.${parts.decimal}</small>`
+        : `${sign}${groupedWhole}`;
     const chars = (parts.negative ? 1 : 0)
-        + parts.whole.length
+        + groupedWhole.length
         + (parts.decimal ? 1 + parts.decimal.length * 0.8 : 0);
     return {
         html,
@@ -441,8 +458,9 @@ function formatAnimatedDecimal(decimalValue, digits) {
 
 function animatedDisplayModel(integerPart, decimalValue, digits, showDecimal, rounded) {
     const decimal = showDecimal ? formatAnimatedDecimal(decimalValue, digits) : '';
-    const html = decimal ? `${integerPart}<small>.${decimal}</small>` : String(integerPart);
-    const chars = String(integerPart).length + (decimal ? 1 + decimal.length * 0.8 : 0);
+    const groupedInteger = groupThousands(integerPart);
+    const html = decimal ? `${groupedInteger}<small>.${decimal}</small>` : groupedInteger;
+    const chars = groupedInteger.length + (decimal ? 1 + decimal.length * 0.8 : 0);
     return {
         html,
         text: decimal ? `${integerPart}.${decimal}` : String(integerPart),
@@ -458,11 +476,12 @@ function computedDisplayModel(f, useFraction) {
     }
     if (useFraction) {
         const text = formatFrac(f);
+        const html = formatFracGrouped(f);
         return applyScientificIfNeeded({
-            html: text,
+            html,
             text,
             rounded: false,
-            chars: Math.max(text.length, 1),
+            chars: Math.max(html.length, 1),
             number: fracToNumber(f),
             fraction: f.d !== 1n,
         }, fracToNumber(f));
@@ -483,11 +502,12 @@ function rawDisplayModel(raw) {
     }
     if (rawHasFraction(raw)) {
         const text = formatFrac(parsed);
+        const html = formatFracGrouped(parsed);
         return applyScientificIfNeeded({
-            html: escapeHtml(text),
+            html: escapeHtml(html),
             text,
             rounded: false,
-            chars: Math.max(text.length, 1),
+            chars: Math.max(html.length, 1),
             number: fracToNumber(parsed),
             fraction: parsed.d !== 1n,
         }, fracToNumber(parsed));
@@ -972,6 +992,9 @@ function commitFieldEdit(input, options = {}) {
     let raw = input.value;
     if (!normalizeInput(raw) || !parseNumber(raw)) {
         raw = fallbackRaw(previous);
+        input.value = raw;
+    } else {
+        raw = normalizeInput(raw);
         input.value = raw;
     }
     fieldDraft.active = false;
@@ -2141,6 +2164,8 @@ if (typeof module !== 'undefined') {
     module.exports = {
         parseNumber,
         formatFrac,
+        formatFracGrouped,
+        groupThousands,
         formatDecimalPlain,
         formatComputedPlain,
         computedDisplayModel,
