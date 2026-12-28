@@ -8,6 +8,7 @@
     --scale: #f8fafc;
     --mark: #94a3b8;
     --total: #cbd5e1;
+    --sum: #f8fafc;
     --term-0: #5ec8ff;
     --term-1: #7ddea0;
     --term-2: #f0c14a;
@@ -321,7 +322,17 @@ body.terms-changing .mark {
 }
 
 .total-wrap .num-field,
-.total-num,
+.total-num {
+    color: var(--sum);
+}
+
+.product-wrap .mark,
+.product-wrap .num-field,
+.product-wrap .num-display,
+.product-num {
+    font-size: calc(var(--num-size) * 0.86);
+}
+
 .product-wrap .num-field,
 .product-num {
     color: var(--total);
@@ -354,7 +365,7 @@ body.terms-changing .mark {
 
 .scale-field,
 .scale-num {
-    color: var(--scale);
+    color: var(--total);
 }
 
 .scale-num {

@@ -1552,7 +1552,7 @@ function totalEl(row, result) {
     });
     input.dataset.row = row;
     input.dataset.role = 'total';
-    const field = wrapNumField(input, 'var(--total)');
+    const field = wrapNumField(input, 'var(--sum)');
     wrap.append(field);
     if (row === 'bottom') {
         input.addEventListener('input', () => {
@@ -1700,7 +1700,7 @@ function ensureScaleField() {
     if (!scaleInput || scaleInput.closest('.num-field')) return scaleInput?.closest('.num-field');
     const field = document.createElement('div');
     field.className = 'num-field scale-field';
-    field.style.color = 'var(--scale)';
+    field.style.color = 'var(--total)';
     scaleInput.parentNode.insertBefore(field, scaleInput);
     const display = document.createElement('span');
     display.className = 'num-display';
