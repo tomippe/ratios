@@ -2,8 +2,6 @@ const MIN_TERMS = 2;
 const MAX_TERMS = 10;
 const SCALE_MIN = 0.01;
 const SCALE_MAX = 1000;
-const SCALE_STEPS = buildScaleSteps();
-const SLIDER_MAX = SCALE_STEPS.length - 1;
 const DISPLAY_DECIMALS = 3;
 const SCIENTIFIC_DIGIT_LIMIT = 9;
 const ANIM_MS = 300;
@@ -11,8 +9,11 @@ const TERM_TRANSITION_MS = 280;
 
 const topRow = typeof document !== 'undefined' ? document.getElementById('topRow') : null;
 const bottomRow = typeof document !== 'undefined' ? document.getElementById('bottomRow') : null;
+const topBar = typeof document !== 'undefined' ? document.getElementById('topBar') : null;
+const bottomBar = typeof document !== 'undefined' ? document.getElementById('bottomBar') : null;
+const topSummary = typeof document !== 'undefined' ? document.getElementById('topSummary') : null;
+const bottomSummary = typeof document !== 'undefined' ? document.getElementById('bottomSummary') : null;
 const scaleInput = typeof document !== 'undefined' ? document.getElementById('scaleInput') : null;
-const scaleSlider = typeof document !== 'undefined' ? document.getElementById('scaleSlider') : null;
 const addTermBtn = typeof document !== 'undefined' ? document.getElementById('addTerm') : null;
 const removeTermBtn = typeof document !== 'undefined' ? document.getElementById('removeTerm') : null;
 const clearBtn = typeof document !== 'undefined' ? document.getElementById('clearBtn') : null;
@@ -275,40 +276,6 @@ function scaleFromProduct(bottomProduct, topProduct, termCount) {
     const exact = exactNthRoot(ratio, termCount);
     if (exact) return exact;
     return numberToFrac(Math.pow(fracToNumber(ratio), 1 / termCount));
-}
-
-function buildScaleSteps() {
-    const steps = [];
-    for (let i = 1; i <= 9; i += 1) steps.push(i / 100);
-    for (let i = 1; i <= 9; i += 1) steps.push(i / 10);
-    for (let i = 1; i <= 1000; i += 1) steps.push(i);
-    return steps;
-}
-
-function sliderToScale(pos) {
-    const index = Math.min(SLIDER_MAX, Math.max(0, Math.round(Number(pos))));
-    return SCALE_STEPS[index];
-}
-
-function scaleToSlider(scale) {
-    const clamped = Math.min(SCALE_MAX, Math.max(SCALE_MIN, scale));
-    let best = 0;
-    let bestDiff = Infinity;
-    for (let i = 0; i < SCALE_STEPS.length; i += 1) {
-        const diff = Math.abs(SCALE_STEPS[i] - clamped);
-        if (diff < bestDiff) {
-            best = i;
-            bestDiff = diff;
-        }
-    }
-    return best;
-}
-
-function formatScaleNumber(scale) {
-    if (!Number.isFinite(scale) || scale <= 0) return '';
-    if (Math.abs(scale - Math.round(scale)) < 1e-10) return String(Math.round(scale));
-    const digits = scale >= 100 ? 2 : scale >= 1 ? 4 : 6;
-    return String(Number(scale.toFixed(digits)));
 }
 
 function roundFracToMilli(f) {
@@ -651,16 +618,16 @@ function syncColumnWidths() {
         bottom.style.width = width;
     }
 
-    const topTotal = topRow.querySelector('.total-num');
-    const bottomTotal = bottomRow.querySelector('.total-num');
+    const topTotal = topSummary?.querySelector('.total-num');
+    const bottomTotal = bottomSummary?.querySelector('.total-num');
     if (topTotal && bottomTotal) {
         const width = `${Math.max(fieldPixelWidth(topTotal), fieldPixelWidth(bottomTotal))}px`;
         topTotal.style.width = width;
         bottomTotal.style.width = width;
     }
 
-    const topProduct = topRow.querySelector('.product-num');
-    const bottomProduct = bottomRow.querySelector('.product-num');
+    const topProduct = topSummary?.querySelector('.product-num');
+    const bottomProduct = bottomSummary?.querySelector('.product-num');
     if (topProduct && bottomProduct) {
         const width = `${Math.max(fieldPixelWidth(topProduct), fieldPixelWidth(bottomProduct))}px`;
         topProduct.style.width = width;
@@ -675,9 +642,9 @@ function syncColumnWidths() {
         const next = `${Math.ceil(active.scrollWidth + 8)}px`;
         active.style.width = next;
         const pair = active.dataset.role === 'product'
-            ? (active.dataset.row === 'top' ? bottomRow : topRow)?.querySelector('.product-num')
+            ? (active.dataset.row === 'top' ? bottomSummary : topSummary)?.querySelector('.product-num')
             : active.dataset.role === 'total'
-                ? (active.dataset.row === 'top' ? bottomRow : topRow)?.querySelector('.total-num')
+                ? (active.dataset.row === 'top' ? bottomSummary : topSummary)?.querySelector('.total-num')
                 : active.dataset.index != null
                     ? (active.dataset.row === 'top' ? bottomRow : topRow)
                         ?.querySelector(`.term-num[data-index="${active.dataset.index}"]`)
@@ -691,16 +658,19 @@ function syncColumnWidths() {
 function syncTotalWrap() {
     if (!topRow || !bottomRow) return;
 
-    [topRow, bottomRow].forEach((row) => {
-        const wrap = row.querySelector('.summary-wrap');
+    [[topRow, topSummary], [bottomRow, bottomSummary]].forEach(([row, wrap]) => {
         const firstTerm = row.querySelector('.term:not(.is-leaving)');
-        if (!wrap || !firstTerm) return;
+        const block = row.closest('.ratio-block');
+        if (!wrap || !firstTerm || !block) return;
 
         wrap.classList.remove('is-wrapped');
+        block.classList.remove('is-summary-wrapped');
+        const landscape = window.matchMedia('(max-height: 520px), (min-width: 721px) and (max-height: 768px)').matches;
         const termBox = firstTerm.getBoundingClientRect();
         const wrapBox = wrap.getBoundingClientRect();
-        const wrapped = wrapBox.top > termBox.top + termBox.height * 0.5;
+        const wrapped = landscape && wrapBox.top > termBox.top + termBox.height * 0.5;
         wrap.classList.toggle('is-wrapped', wrapped);
+        block.classList.toggle('is-summary-wrapped', wrapped);
     });
 }
 
@@ -1066,8 +1036,8 @@ function fieldIdentity(input) {
 function findFieldByIdentity(identity) {
     if (!identity) return null;
     if (identity.kind === 'scale') return scaleInput;
-    if (identity.kind === 'total') return bottomRow?.querySelector('[data-role="total"]') || null;
-    if (identity.kind === 'product') return bottomRow?.querySelector('[data-role="product"]') || null;
+    if (identity.kind === 'total') return bottomSummary?.querySelector('[data-role="total"]') || null;
+    if (identity.kind === 'product') return bottomSummary?.querySelector('[data-role="product"]') || null;
     const row = identity.row === 'top' ? topRow : bottomRow;
     return row?.querySelector(`.term-num[data-index="${identity.index}"]`) || null;
 }
@@ -1406,6 +1376,58 @@ function rowTerm(rowEl, index) {
     return rowEl.querySelector(`.term[data-index="${index}"]:not(.is-leaving)`);
 }
 
+function stackedShares(terms, total) {
+    if (!terms || !total) return null;
+    const totalNum = fracToNumber(total);
+    if (!(totalNum > 0)) return null;
+    return terms.map((term) => Math.max(0, fracToNumber(term) / totalNum));
+}
+
+function paintRatioBar(bar, terms, total) {
+    if (!bar) return;
+    const shares = stackedShares(terms, total);
+    if (!shares) {
+        bar.replaceChildren();
+        bar.hidden = true;
+        return;
+    }
+    bar.hidden = false;
+    if (bar.children.length !== shares.length) {
+        bar.replaceChildren();
+        shares.forEach((share, index) => {
+            const seg = document.createElement('span');
+            seg.className = 'ratio-bar-seg';
+            seg.style.flexGrow = String(share);
+            seg.style.background = `var(--term-${index})`;
+            bar.append(seg);
+        });
+        return;
+    }
+    shares.forEach((share, index) => {
+        bar.children[index].style.flexGrow = String(share);
+        bar.children[index].style.background = `var(--term-${index})`;
+    });
+}
+
+function bottomBarScaleFactor(scale) {
+    const k = Number.isFinite(scale) && scale > 0 ? scale : 1;
+    if (Math.abs(k - 1) < 1e-10) return 1;
+    if (k > 1) {
+        const u = Math.min(1, Math.log10(k) / 3);
+        return 1 + 3 * u;
+    }
+    const u = Math.min(1, -Math.log10(k) / 2);
+    return 1 - 0.75 * u;
+}
+
+function updateRatioBars(result, scaleOverride) {
+    paintRatioBar(topBar, result?.top, result?.topTotal);
+    paintRatioBar(bottomBar, result?.bottom, result?.bottomTotal);
+    if (!bottomBar) return;
+    const scale = scaleOverride ?? (result?.scale ? fracToNumber(result.scale) : 1);
+    bottomBar.style.setProperty('--bar-scale', String(bottomBarScaleFactor(scale)));
+}
+
 function renderRows() {
     finishTermTransition();
     const result = compute();
@@ -1414,25 +1436,28 @@ function renderRows() {
     Object.keys(animFrames).forEach(stopCountAnimation);
     topRow.replaceChildren();
     bottomRow.replaceChildren();
+    topSummary?.replaceChildren();
+    bottomSummary?.replaceChildren();
 
     for (let i = 0; i < state.termCount; i += 1) {
         topRow.append(termEl('top', i, result));
         bottomRow.append(termEl('bottom', i, result));
     }
 
-    topRow.append(summaryEl('top', result));
-    bottomRow.append(summaryEl('bottom', result));
+    fillSummary(topSummary, 'top', result);
+    fillSummary(bottomSummary, 'bottom', result);
 
     addTermBtn.disabled = state.termCount >= MAX_TERMS;
     removeTermBtn.disabled = state.termCount <= MIN_TERMS;
 
     syncScaleControls(result);
+    updateRatioBars(result);
     syncColumnWidths();
     saveState();
 }
 
 function reconcileTermCount(prevCount) {
-    if (!topRow.querySelector('.term') || !topRow.querySelector('.summary-wrap')) {
+    if (!topRow.querySelector('.term') || !topSummary?.querySelector('.total-wrap')) {
         renderRows();
         return;
     }
@@ -1456,8 +1481,6 @@ function reconcileTermCount(prevCount) {
     leaving.forEach(({ term, width }) => playTermLeave(term, width));
 
     if (nextCount > prevCount) {
-        const topTotal = topRow.querySelector('.summary-wrap');
-        const bottomTotal = bottomRow.querySelector('.summary-wrap');
         for (let i = prevCount; i < nextCount; i += 1) {
             const topTerm = termEl('top', i, result);
             const bottomTerm = termEl('bottom', i, result);
@@ -1469,8 +1492,8 @@ function reconcileTermCount(prevCount) {
                 topTerm.style.maxWidth = '0px';
                 bottomTerm.style.maxWidth = '0px';
             }
-            topRow.insertBefore(topTerm, topTotal);
-            bottomRow.insertBefore(bottomTerm, bottomTotal);
+            topRow.append(topTerm);
+            bottomRow.append(bottomTerm);
         }
     }
 
@@ -1481,15 +1504,16 @@ function reconcileTermCount(prevCount) {
         if (bottomTerm) fillTerm(bottomTerm, 'bottom', i, result);
     }
 
-    fillTotal(topRow.querySelector('.total-wrap'), 'top', result);
-    fillTotal(bottomRow.querySelector('.total-wrap'), 'bottom', result);
-    fillProduct(topRow.querySelector('.product-wrap'), 'top', result);
-    fillProduct(bottomRow.querySelector('.product-wrap'), 'bottom', result);
+    fillTotal(topSummary?.querySelector('.total-wrap'), 'top', result);
+    fillTotal(bottomSummary?.querySelector('.total-wrap'), 'bottom', result);
+    fillProduct(topSummary?.querySelector('.product-wrap'), 'top', result);
+    fillProduct(bottomSummary?.querySelector('.product-wrap'), 'bottom', result);
 
     addTermBtn.disabled = state.termCount >= MAX_TERMS;
     removeTermBtn.disabled = state.termCount <= MIN_TERMS;
 
     syncScaleControls(result);
+    updateRatioBars(result);
     syncColumnWidths();
     saveState();
 
@@ -1730,11 +1754,9 @@ function fillProduct(wrap, row, result) {
     }
 }
 
-function summaryEl(row, result) {
-    const wrap = document.createElement('div');
-    wrap.className = 'summary-wrap';
-    wrap.append(totalEl(row, result), productEl(row, result));
-    return wrap;
+function fillSummary(wrap, row, result) {
+    if (!wrap) return;
+    wrap.replaceChildren(totalEl(row, result), productEl(row, result));
 }
 
 function ensureScaleField() {
@@ -1783,12 +1805,6 @@ function syncScaleControls(result) {
         }
     }
     fitInput(scaleInput);
-
-    if (result.scale) {
-        scaleSlider.value = String(scaleToSlider(fracToNumber(result.scale)));
-    } else {
-        scaleSlider.value = String(scaleToSlider(1));
-    }
 }
 
 function refreshKeepingFocus(input) {
@@ -1807,9 +1823,9 @@ function refreshKeepingFocus(input) {
         if (input === scaleInput) {
             next = scaleInput;
         } else if (role === 'total') {
-            next = bottomRow.querySelector('[data-role="total"]');
+            next = bottomSummary?.querySelector('[data-role="total"]');
         } else if (role === 'product') {
-            next = bottomRow.querySelector('[data-role="product"]');
+            next = bottomSummary?.querySelector('[data-role="product"]');
         } else if (row === 'top') {
             next = topRow.querySelector(`.term-num[data-index="${index}"]`);
         } else if (row === 'bottom') {
@@ -2105,56 +2121,10 @@ ensureScaleField();
 applyInputMode(scaleInput);
 bindNumPad();
 syncViewportHeight();
-scaleSlider.min = '0';
-scaleSlider.max = String(SLIDER_MAX);
-scaleSlider.step = '1';
-scaleSlider.value = String(scaleToSlider(1));
 
 scaleInput.addEventListener('input', () => {
     if (!scaleInput.value.trim()) scaleInput.value = '1';
     updateFieldDraft(scaleInput);
-});
-
-let sliderDragging = false;
-
-function previewSliderScale() {
-    const scale = sliderToScale(scaleSlider.value);
-    const text = formatScaleNumber(scale);
-    scaleInput.value = text;
-    const field = scaleInput.closest('.num-field');
-    if (field) {
-        field.classList.add('is-editing');
-        paintDisplay(field, rawDisplayModel(text));
-    }
-    fitInput(scaleInput);
-}
-
-function commitSliderScale() {
-    sliderDragging = false;
-    const scale = sliderToScale(scaleSlider.value);
-    const raw = formatScaleNumber(scale);
-    scaleInput.closest('.num-field')?.classList.remove('is-editing');
-    if (state.driver?.kind === 'scale' && state.driverRaw === raw) return;
-    state.driver = { kind: 'scale' };
-    state.driverRaw = raw;
-    renderRows();
-}
-
-scaleSlider.addEventListener('pointerdown', () => {
-    sliderDragging = true;
-});
-
-scaleSlider.addEventListener('input', () => {
-    previewSliderScale();
-    if (!sliderDragging) commitSliderScale();
-});
-
-scaleSlider.addEventListener('pointerup', commitSliderScale);
-scaleSlider.addEventListener('pointercancel', commitSliderScale);
-scaleSlider.addEventListener('mouseup', commitSliderScale);
-scaleSlider.addEventListener('touchend', commitSliderScale);
-scaleSlider.addEventListener('change', () => {
-    if (!sliderDragging) commitSliderScale();
 });
 
 addTermBtn.addEventListener('click', () => setTermCount(state.termCount + 1));
@@ -2193,8 +2163,6 @@ if (typeof module !== 'undefined') {
         addFrac,
         mulFrac,
         divFrac,
-        sliderToScale,
-        scaleToSlider,
         hasRecognizedQueryArgs,
         stateFromQuery,
         canonicalQueryString,

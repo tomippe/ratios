@@ -33,6 +33,8 @@
         <div class="ratio-stack">
             <section class="ratio-block" aria-label="base ratio">
                 <div class="ratio-row" id="topRow"></div>
+                <div class="ratio-bar" id="topBar" aria-hidden="true"></div>
+                <div class="summary-wrap" id="topSummary"></div>
             </section>
 
             <section class="scale-block" aria-label="scale">
@@ -42,7 +44,6 @@
                     <div class="scale-main">
                         <input type="text" id="scaleInput" class="num scale-num" inputmode="text" autocomplete="off"
                             spellcheck="false" enterkeyhint="done" placeholder="·" aria-label="スケール">
-                        <input type="range" id="scaleSlider" min="0" max="1017" step="1" value="21" aria-label="スケールつまみ">
                     </div>
                     <button type="button" id="addTerm" class="term-btn" aria-label="項を足す">+</button>
                 </div>
@@ -51,6 +52,8 @@
 
             <section class="ratio-block" aria-label="scaled ratio">
                 <div class="ratio-row" id="bottomRow"></div>
+                <div class="ratio-bar ratio-bar-scaled" id="bottomBar" aria-hidden="true"></div>
+                <div class="summary-wrap" id="bottomSummary"></div>
             </section>
         </div>
 
