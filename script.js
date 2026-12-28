@@ -115,6 +115,22 @@ function formatFracGrouped(f) {
     return `${groupThousands(f.n.toString())}/${groupThousands(f.d.toString())}`;
 }
 
+function groupThousandsHtml(value) {
+    return escapeHtml(groupThousands(value)).replace(/,/g, '<span class="num-sep">,</span>');
+}
+
+function formatFracGroupedHtml(f) {
+    if (!f) return '';
+    if (f.d === 1n) return groupThousandsHtml(f.n.toString());
+    return `${groupThousandsHtml(f.n.toString())}/${groupThousandsHtml(f.d.toString())}`;
+}
+
+function groupedDisplayChars(groupedText) {
+    const text = String(groupedText || '');
+    const commas = (text.match(/,/g) || []).length;
+    return text.length - commas * 0.5;
+}
+
 function normalizeInput(raw) {
     return raw
         .trim()
@@ -395,10 +411,10 @@ function decimalDisplayModel(f) {
     const sign = parts.negative ? '-' : '';
     const groupedWhole = groupThousands(parts.whole);
     const html = parts.decimal
-        ? `${sign}${groupedWhole}<small>.${parts.decimal}</small>`
-        : `${sign}${groupedWhole}`;
+        ? `${sign}${groupThousandsHtml(parts.whole)}<small>.${parts.decimal}</small>`
+        : `${sign}${groupThousandsHtml(parts.whole)}`;
     const chars = (parts.negative ? 1 : 0)
-        + groupedWhole.length
+        + groupedDisplayChars(groupedWhole)
         + (parts.decimal ? 1 + parts.decimal.length * 0.8 : 0);
     return {
         html,
@@ -459,8 +475,10 @@ function formatAnimatedDecimal(decimalValue, digits) {
 function animatedDisplayModel(integerPart, decimalValue, digits, showDecimal, rounded) {
     const decimal = showDecimal ? formatAnimatedDecimal(decimalValue, digits) : '';
     const groupedInteger = groupThousands(integerPart);
-    const html = decimal ? `${groupedInteger}<small>.${decimal}</small>` : groupedInteger;
-    const chars = groupedInteger.length + (decimal ? 1 + decimal.length * 0.8 : 0);
+    const html = decimal
+        ? `${groupThousandsHtml(integerPart)}<small>.${decimal}</small>`
+        : groupThousandsHtml(integerPart);
+    const chars = groupedDisplayChars(groupedInteger) + (decimal ? 1 + decimal.length * 0.8 : 0);
     return {
         html,
         text: decimal ? `${integerPart}.${decimal}` : String(integerPart),
@@ -476,12 +494,12 @@ function computedDisplayModel(f, useFraction) {
     }
     if (useFraction) {
         const text = formatFrac(f);
-        const html = formatFracGrouped(f);
+        const html = formatFracGroupedHtml(f);
         return applyScientificIfNeeded({
             html,
             text,
             rounded: false,
-            chars: Math.max(html.length, 1),
+            chars: Math.max(groupedDisplayChars(formatFracGrouped(f)), 1),
             number: fracToNumber(f),
             fraction: f.d !== 1n,
         }, fracToNumber(f));
@@ -502,12 +520,12 @@ function rawDisplayModel(raw) {
     }
     if (rawHasFraction(raw)) {
         const text = formatFrac(parsed);
-        const html = formatFracGrouped(parsed);
+        const html = formatFracGroupedHtml(parsed);
         return applyScientificIfNeeded({
-            html: escapeHtml(html),
+            html,
             text,
             rounded: false,
-            chars: Math.max(html.length, 1),
+            chars: Math.max(groupedDisplayChars(formatFracGrouped(parsed)), 1),
             number: fracToNumber(parsed),
             fraction: parsed.d !== 1n,
         }, fracToNumber(parsed));
@@ -2165,7 +2183,9 @@ if (typeof module !== 'undefined') {
         parseNumber,
         formatFrac,
         formatFracGrouped,
+        formatFracGroupedHtml,
         groupThousands,
+        groupThousandsHtml,
         formatDecimalPlain,
         formatComputedPlain,
         computedDisplayModel,
